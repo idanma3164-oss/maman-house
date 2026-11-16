@@ -1,0 +1,9 @@
+{
+  "rules": {
+    ".read": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'idanma3164@gmail.com' || auth.token.email.toLowerCase() == 'shanis4020@gmail.com')",
+    ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'idanma3164@gmail.com' || auth.token.email.toLowerCase() == 'shanis4020@gmail.com')",
+    "expenses": { ".validate": "newData.exists()" },
+    "tasks":    { ".validate": "newData.exists()" },
+    "kitchen":  { ".validate": "newData.exists()" }
+  }
+}

@@ -239,7 +239,7 @@
   window.MH = MH;
 
   // ── טעינת קבצי האפליקציה לפי הסדר ──────────────────────────────
-  const APP_SCRIPTS = ['js/legacy.js', 'js/tasks-plus.js', 'js/docs.js', 'js/payments.js', 'js/cashflow.js', 'js/dashboard.js', 'js/migrations.js'];
+  const APP_SCRIPTS = ['js/legacy.js', 'js/tasks-plus.js', 'js/docs.js', 'js/payments.js', 'js/cashflow.js', 'js/dashboard.js', 'js/shopping.js', 'js/compare.js', 'js/migrations.js'];
   function loadScripts(list, done) {
     if (!list.length) return done();
     const s = document.createElement('script');

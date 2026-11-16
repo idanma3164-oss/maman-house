@@ -34,6 +34,7 @@ const PHASE_LABELS = {1:'שלב 1 — חתימת חוזה',2:'שלב 2 — בנ�
 
 const BASE_CAT_META = {"מטבח":{"emoji":"🍳","color":"#e8763a"},"מיזוג אוויר":{"emoji":"❄️","color":"#4a9cc7"},"מדד":{"emoji":"📊","color":"#9b59b6"},"ריהוט":{"emoji":"🛋️","color":"#27ae60"},"עורכי דין":{"emoji":"⚖️","color":"#2c3e50"},"משכנתא":{"emoji":"🏦","color":"#16a085"},"נגרות":{"emoji":"🪚","color":"#8e6c3d"},"דלתות":{"emoji":"🚪","color":"#7f8c8d"},"גבס":{"emoji":"🏗️","color":"#95a5a6"},"מוצרי חשמל":{"emoji":"⚡","color":"#f39c12"},"שינוי דיירים":{"emoji":"🔧","color":"#e74c3c"},"אנשי מקצוע":{"emoji":"👷","color":"#d35400"},"כללי":{"emoji":"📋","color":"#7f8c8d"},"ריצוף":{"emoji":"🪨","color":"#a9795d"},"רשתות":{"emoji":"🪟","color":"#5dade2"},"תאורה":{"emoji":"💡","color":"#e6c619"},"הלוואת קבלן":{"emoji":"💰","color":"#1abc9c"},"בטיחות":{"emoji":"🛡️","color":"#e74c3c"},"חתימת חוזה":{"emoji":"✍️","color":"#2980b9"},"מקלחת":{"emoji":"🚿","color":"#5dade2"},"תוספות ושדרוגים":{"emoji":"✨","color":"#8e44ad"}};
 const EXTRA_COLORS = ["#6366f1","#ec4899","#14b8a6","#f97316","#84cc16","#06b6d4","#a855f7","#ef4444","#0ea5e9","#d946ef"];
+const SHOP_CAT = 'אביזרי מטבח';   // רשימת קניות נפרדת — ראה js/shopping.js
 
 let CAT_META = Object.assign({}, BASE_CAT_META);
 let CUSTOM_CATS = {};
@@ -377,7 +378,8 @@ function renderGrand(filtered) {
 
 function renderCategories(filtered) {
   const grouped = {};
-  filtered.forEach(it => { if (!grouped[it.cat]) grouped[it.cat] = []; grouped[it.cat].push(it); });
+  const shopItems = filtered.filter(it => it.cat === SHOP_CAT);   // רשימת קניות — מוצגת כשורה אחת (shopping.js)
+  filtered.forEach(it => { if (it.cat === SHOP_CAT) return; if (!grouped[it.cat]) grouped[it.cat] = []; grouped[it.cat].push(it); });
   const container = document.getElementById('catContainer');
   container.innerHTML = '';
   Object.entries(grouped).forEach(([cat, items]) => {
@@ -443,6 +445,7 @@ function renderCategories(filtered) {
     });
     card.appendChild(hdr); card.appendChild(body); container.appendChild(card);
   });
+  if (typeof renderShoppingLine === 'function') renderShoppingLine(container, shopItems);
 }
 
 function exportExcel() {
@@ -1147,6 +1150,7 @@ function renderAll() {
   try { renderDashboard(); MH.debug('[renderAll] renderDashboard OK'); } catch(err){ console.error('[renderAll] renderDashboard FAILED:', err.message); return; }
   try { renderCategories(f); MH.debug('[renderAll] renderCategories OK'); } catch(err){ console.error('[renderAll] renderCategories FAILED:', err.message, err.stack); return; }
   try { renderGrand(f); MH.debug('[renderAll] renderGrand OK'); } catch(err){ console.error('[renderAll] renderGrand FAILED:', err.message); }
+  if (typeof refreshShoppingIfOpen === 'function') refreshShoppingIfOpen();
   MH.debug('[renderAll] done');
 }
 

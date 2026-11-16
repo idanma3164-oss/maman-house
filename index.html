@@ -224,7 +224,7 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
 .savings-input:focus{outline:none;border-color:#3b82f6}
 .months-badge{background:#eff6ff;color:#3b82f6;border-radius:8px;padding:3px 8px;font-size:.72rem;font-weight:600}
 </style>
-<link rel="stylesheet" href="css/app.css?v=2.3.0">
+<link rel="stylesheet" href="css/app.css?v=2.4.0">
 </head>
 <body>
 
@@ -259,6 +259,10 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
 
 <div class="page" id="page-payments">
   <div id="pay-root"><div class="loading"><div class="spinner"></div><div>טוען...</div></div></div>
+</div>
+
+<div class="page" id="page-compare">
+  <div id="cmp-root"><div class="loading"><div class="spinner"></div><div>טוען השוואות...</div></div></div>
 </div>
 
 <div class="page" id="page-docs">
@@ -395,6 +399,7 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
   <button class="nav-btn active" id="nav-dash" onclick="switchPage('dash')"><span class="nav-icon">📊</span>תמונת מצב</button>
   <button class="nav-btn" id="nav-home" onclick="switchPage('home')"><span class="nav-icon">💸</span>הוצאות</button>
   <button class="nav-btn" id="nav-payments" onclick="switchPage('payments')"><span class="nav-icon">🏗️</span>קבלן ומשכנתא</button>
+  <button class="nav-btn" id="nav-compare" onclick="switchPage('compare')"><span class="nav-icon">⚖️</span>השוואות</button>
   <button class="nav-btn" id="nav-tasks" onclick="switchPage('tasks')"><span class="nav-icon">✅</span>משימות</button>
   <button class="nav-btn" id="nav-docs" onclick="switchPage('docs')"><span class="nav-icon">📁</span>מסמכים</button>
 </div>
@@ -599,7 +604,7 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
 <div class="toast" id="toast"></div>
 
 
-<script src="js/config.js?v=2.3.0"></script>
-<script src="js/boot.js?v=2.3.0"></script>
+<script src="js/config.js?v=2.4.0"></script>
+<script src="js/boot.js?v=2.4.0"></script>
 </body>
 </html>
