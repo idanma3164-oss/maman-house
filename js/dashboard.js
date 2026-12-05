@@ -57,7 +57,7 @@
 
   // ── model ──
   function expenseModel() {
-    const items = data();
+    const items = data().filter(it => Number(it.phase) !== 5);   // שלב 5 מחוץ לתקציב
     let budget = 0, paid = 0;
     const cats = {};
     items.forEach(it => {

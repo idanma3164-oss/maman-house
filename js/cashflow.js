@@ -36,7 +36,7 @@
     const mc = (S && S.mortgageCategories) || [];
     let mortgageFinanced = 0;
     data().forEach(it => {
-      if (it.done) return;
+      if (it.done || Number(it.phase) === 5) return;   // שלב 5 מחוץ לתקציב
       if (mc.includes(it.cat)) { mortgageFinanced += num(it.price) - num(it.paid); return; }   // ימומן במשכנתא — לא מזומן
       const rem = num(it.price) - num(it.paid);
       if (!rem) return;

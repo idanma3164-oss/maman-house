@@ -224,7 +224,7 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
 .savings-input:focus{outline:none;border-color:#3b82f6}
 .months-badge{background:#eff6ff;color:#3b82f6;border-radius:8px;padding:3px 8px;font-size:.72rem;font-weight:600}
 </style>
-<link rel="stylesheet" href="css/app.css?v=2.5.0">
+<link rel="stylesheet" href="css/app.css?v=2.5.1">
 </head>
 <body>
 
@@ -289,6 +289,7 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
         <div class="chip" data-phase="2" onclick="setPhase(this,'2')">שלב 2</div>
         <div class="chip" data-phase="3" onclick="setPhase(this,'3')">שלב 3</div>
         <div class="chip" data-phase="4" onclick="setPhase(this,'4')">שלב 4</div>
+        <div class="chip" data-phase="5" onclick="setPhase(this,'5')">שלב 5 🌿</div>
         <div class="chip c-done" data-status="" onclick="toggleStatus(this)">⏳ ממתין</div>
         <div class="chip c-done" data-status="done" onclick="toggleStatus(this)">✅ הושלם</div>
       </div>
@@ -437,6 +438,7 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
         <option value="2">שלב 2 — בנייה</option>
         <option value="3" selected>שלב 3 — לפני מסירה</option>
         <option value="4">שלב 4 — אחרי מסירה</option>
+        <option value="5">שלב 5 — אחרי אכלוס (מחוץ לתקציב)</option>
       </select>
     </div>
     <div class="form-group">
@@ -609,7 +611,7 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
 <div class="toast" id="toast"></div>
 
 
-<script src="js/config.js?v=2.5.0"></script>
-<script src="js/boot.js?v=2.5.0"></script>
+<script src="js/config.js?v=2.5.1"></script>
+<script src="js/boot.js?v=2.5.1"></script>
 </body>
 </html>

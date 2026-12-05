@@ -30,7 +30,9 @@ const db = MH.db;
 const refData = db.ref('expenses');
 const refCats = db.ref('customCats');
 
-const PHASE_LABELS = {1:'שלב 1 — חתימת חוזה',2:'שלב 2 — בנייה',3:'שלב 3 — לפני מסירה',4:'שלב 4 — אחרי מסירה'};
+const PHASE_LABELS = {1:'שלב 1 — חתימת חוזה',2:'שלב 2 — בנייה',3:'שלב 3 — לפני מסירה',4:'שלב 4 — אחרי מסירה',5:'שלב 5 — אחרי אכלוס (מחוץ לתקציב)'};
+// שלב 5 = עדיפות אחרונה, אחרי אכלוס. לא נכלל בתקציב, בסכומים, בחיסכון ובתזרים.
+const inBudget = i => !!i && Number(i.phase) !== 5;
 
 const BASE_CAT_META = {"מטבח":{"emoji":"🍳","color":"#e8763a"},"מיזוג אוויר":{"emoji":"❄️","color":"#4a9cc7"},"מדד":{"emoji":"📊","color":"#9b59b6"},"ריהוט":{"emoji":"🛋️","color":"#27ae60"},"עורכי דין":{"emoji":"⚖️","color":"#2c3e50"},"משכנתא":{"emoji":"🏦","color":"#16a085"},"נגרות":{"emoji":"🪚","color":"#8e6c3d"},"דלתות":{"emoji":"🚪","color":"#7f8c8d"},"גבס":{"emoji":"🏗️","color":"#95a5a6"},"מוצרי חשמל":{"emoji":"⚡","color":"#f39c12"},"שינוי דיירים":{"emoji":"🔧","color":"#e74c3c"},"אנשי מקצוע":{"emoji":"👷","color":"#d35400"},"כללי":{"emoji":"📋","color":"#7f8c8d"},"ריצוף":{"emoji":"🪨","color":"#a9795d"},"רשתות":{"emoji":"🪟","color":"#5dade2"},"תאורה":{"emoji":"💡","color":"#e6c619"},"הלוואת קבלן":{"emoji":"💰","color":"#1abc9c"},"בטיחות":{"emoji":"🛡️","color":"#e74c3c"},"חתימת חוזה":{"emoji":"✍️","color":"#2980b9"},"מקלחת":{"emoji":"🚿","color":"#5dade2"},"תוספות ושדרוגים":{"emoji":"✨","color":"#8e44ad"}};
 const EXTRA_COLORS = ["#6366f1","#ec4899","#14b8a6","#f97316","#84cc16","#06b6d4","#a855f7","#ef4444","#0ea5e9","#d946ef"];
@@ -350,22 +352,24 @@ function remClass(r){return r>0?'pos':r<0?'neg':'zero';}
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
 
 function renderDashboard() {
-  const total=DATA.reduce((s,i)=>s+(i.price||0),0);
-  const paid=DATA.reduce((s,i)=>s+(i.paid||0),0);
+  const BD=DATA.filter(inBudget), P5=DATA.filter(i=>!inBudget(i));
+  const total=BD.reduce((s,i)=>s+(i.price||0),0);
+  const paid=BD.reduce((s,i)=>s+(i.paid||0),0);
   const rem=total-paid;
   const pct=total>0?Math.round(paid/total*100):0;
-  const done=DATA.filter(i=>i.done).length;
+  const done=BD.filter(i=>i.done).length;
   document.getElementById('dashboard').innerHTML=
     '<div class="dash-card c-purple"><div class="dash-num">'+fmtK(total)+'</div><div class="dash-label">סה"כ תקציב</div></div>'
     +'<div class="dash-card c-green"><div class="dash-num">'+fmtK(paid)+'</div><div class="dash-label">שולם</div><div class="pbar"><div class="pbar-fill" style="width:'+pct+'%"></div></div></div>'
     +'<div class="dash-card c-red"><div class="dash-num">'+fmtK(rem)+'</div><div class="dash-label">נותר לתשלום</div></div>'
     +'<div class="dash-card c-yellow"><div class="dash-num">'+done+'/'+DATA.length+'</div><div class="dash-label">פריטים הושלמו</div></div>';
   document.getElementById('headerStats').textContent=pct+'% שולם';
-  document.getElementById('itemCount').textContent='סה"כ '+DATA.length+' פריטים ב-'+[...new Set(DATA.map(i=>i.cat))].length+' קטגוריות';
+  document.getElementById('itemCount').textContent='סה"כ '+DATA.length+' פריטים ב-'+[...new Set(DATA.map(i=>i.cat))].length+' קטגוריות'+(P5.length?' · '+P5.length+' בשלב 5 (מחוץ לתקציב)':'');
   renderSavings();
 }
 
-function renderGrand(filtered) {
+function renderGrand(filtered0) {
+  const filtered = activePhase==='5' ? filtered0 : filtered0.filter(inBudget);   // שלב 5 מחוץ לתקציב (אלא אם סינון שלב 5 פעיל)
   const total=filtered.reduce((s,i)=>s+(i.price||0),0);
   const paid=filtered.reduce((s,i)=>s+(i.paid||0),0);
   const rem=total-paid;
@@ -376,31 +380,7 @@ function renderGrand(filtered) {
     +'<div class="g-item"><div class="g-val">'+filtered.length+'</div><div class="g-lbl">פריטים</div></div>';
 }
 
-function renderCategories(filtered) {
-  const grouped = {};
-  const shopItems = filtered.filter(it => it.cat === SHOP_CAT);   // רשימת קניות — מוצגת כשורה אחת (shopping.js)
-  filtered.forEach(it => { if (it.cat === SHOP_CAT) return; if (!grouped[it.cat]) grouped[it.cat] = []; grouped[it.cat].push(it); });
-  const container = document.getElementById('catContainer');
-  container.innerHTML = '';
-  Object.entries(grouped).forEach(([cat, items]) => {
-    const meta = CAT_META[cat] || { emoji: '📋', color: '#6b7280' };
-    const catTotal = items.reduce((s,i)=>s+(i.price||0),0);
-    const catPaid = items.reduce((s,i)=>s+(i.paid||0),0);
-    const catRem = catTotal - catPaid;
-    const doneCount = items.filter(i=>i.done).length;
-    if (catOpen[cat] === undefined) catOpen[cat] = true;
-    const isOpen = catOpen[cat];
-    const card = document.createElement('div'); card.className = 'cat-card';
-    const hdr = document.createElement('div'); hdr.className = 'cat-header'; hdr.style.borderBottomColor = isOpen ? meta.color : 'transparent';
-    hdr.innerHTML = '<div class="cat-left"><span class="cat-emoji">'+MH.esc(meta.emoji)+'</span>'
-      +'<div class="cat-info"><div class="cat-name" style="color:'+MH.esc(meta.color)+'">'+MH.esc(cat)+'</div>'
-      +'<div class="cat-badge">'+doneCount+'/'+items.length+' הושלמו</div></div></div>'
-      +'<div class="cat-amounts"><div class="cat-total">'+fmtK(catTotal)+'</div>'
-      +'<div class="cat-remain'+(catRem<=0?' zero':'')+'">נותר '+fmtK(catRem)+'</div></div>'
-      +'<span class="cat-toggle'+(isOpen?' open':'')+'">▾</span>';
-    hdr.addEventListener('click', () => { catOpen[cat] = !catOpen[cat]; renderAll(); });
-    const body = document.createElement('div'); body.className = 'cat-body' + (isOpen ? ' open' : '');
-    items.forEach(it => {
+function buildItemRow(it) {
       const idx = it._idx;
       const rem = (it.price||0) - (it.paid||0);
       const row = document.createElement('div'); row.className = 'item-row'; row.setAttribute('data-idx', idx);
@@ -441,11 +421,56 @@ function renderCategories(filtered) {
       const delBtn = document.createElement('button'); delBtn.className = 'icon-btn del'; delBtn.textContent = '🗑️';
       delBtn.addEventListener('click', e => { e.stopPropagation(); askDelete(idx); }); actions.appendChild(delBtn);
       row.appendChild(chk); row.appendChild(info); row.appendChild(amounts); row.appendChild(actions);
-      body.appendChild(row);
-    });
+      return row;
+}
+
+function renderCategories(filtered) {
+  const grouped = {};
+  const shopItems = filtered.filter(it => it.cat === SHOP_CAT && inBudget(it));   // רשימת קניות — מוצגת כשורה אחת (shopping.js)
+  const p5Items = filtered.filter(it => !inBudget(it));                           // שלב 5 — מוצג בנפרד, מחוץ לתקציב
+  filtered.forEach(it => { if (!inBudget(it) || it.cat === SHOP_CAT) return; if (!grouped[it.cat]) grouped[it.cat] = []; grouped[it.cat].push(it); });
+  const container = document.getElementById('catContainer');
+  container.innerHTML = '';
+  Object.entries(grouped).forEach(([cat, items]) => {
+    const meta = CAT_META[cat] || { emoji: '📋', color: '#6b7280' };
+    const catTotal = items.reduce((s,i)=>s+(i.price||0),0);
+    const catPaid = items.reduce((s,i)=>s+(i.paid||0),0);
+    const catRem = catTotal - catPaid;
+    const doneCount = items.filter(i=>i.done).length;
+    if (catOpen[cat] === undefined) catOpen[cat] = true;
+    const isOpen = catOpen[cat];
+    const card = document.createElement('div'); card.className = 'cat-card';
+    const hdr = document.createElement('div'); hdr.className = 'cat-header'; hdr.style.borderBottomColor = isOpen ? meta.color : 'transparent';
+    hdr.innerHTML = '<div class="cat-left"><span class="cat-emoji">'+MH.esc(meta.emoji)+'</span>'
+      +'<div class="cat-info"><div class="cat-name" style="color:'+MH.esc(meta.color)+'">'+MH.esc(cat)+'</div>'
+      +'<div class="cat-badge">'+doneCount+'/'+items.length+' הושלמו</div></div></div>'
+      +'<div class="cat-amounts"><div class="cat-total">'+fmtK(catTotal)+'</div>'
+      +'<div class="cat-remain'+(catRem<=0?' zero':'')+'">נותר '+fmtK(catRem)+'</div></div>'
+      +'<span class="cat-toggle'+(isOpen?' open':'')+'">▾</span>';
+    hdr.addEventListener('click', () => { catOpen[cat] = !catOpen[cat]; renderAll(); });
+    const body = document.createElement('div'); body.className = 'cat-body' + (isOpen ? ' open' : '');
+    items.forEach(it => body.appendChild(buildItemRow(it)));
     card.appendChild(hdr); card.appendChild(body); container.appendChild(card);
   });
   if (typeof renderShoppingLine === 'function') renderShoppingLine(container, shopItems);
+  renderPhase5(container, p5Items);
+}
+
+// ── שלב 5: עדיפות אחרונה, אחרי אכלוס — מחוץ לתקציב, לסכומים ולחיסכון ──
+let phase5Open = false;
+function renderPhase5(container, items) {
+  if (!items.length) return;
+  const total = items.reduce((s,i)=>s+(i.price||0),0);
+  const card = document.createElement('div'); card.className = 'cat-card';
+  const hdr = document.createElement('div'); hdr.className = 'cat-header'; hdr.style.borderBottomColor = phase5Open ? '#64748b' : 'transparent';
+  hdr.innerHTML = '<div class="cat-left"><span class="cat-emoji">🌿</span><div class="cat-info"><div class="cat-name" style="color:#64748b">שלב 5 — אחרי אכלוס</div>'
+    + '<div class="cat-badge">מחוץ לתקציב · ' + items.length + ' פריטים</div></div></div>'
+    + '<div class="cat-amounts"><div class="cat-total" style="color:#64748b">' + fmtK(total) + '</div><div class="cat-remain zero">לא נספר בסיכומים</div></div>'
+    + '<span class="cat-toggle' + (phase5Open ? ' open' : '') + '">▾</span>';
+  hdr.addEventListener('click', () => { phase5Open = !phase5Open; renderAll(); });
+  const body = document.createElement('div'); body.className = 'cat-body' + (phase5Open ? ' open' : '');
+  items.forEach(it => body.appendChild(buildItemRow(it)));
+  card.appendChild(hdr); card.appendChild(body); container.appendChild(card);
 }
 
 function exportExcel() {
@@ -456,7 +481,7 @@ function exportExcel() {
   const header = ['תיאור','מחיר ₪','שולם ₪','נותר לתשלום ₪','קטגוריה','שלב','הערות','שינוי דיירים','קישורים'];
   const rows = [header];
 
-  const PHASE_NAMES = {1:'שלב 1 — חתימה',2:'שלב 2 — בנייה',3:'שלב 3 — לפני מסירה',4:'שלב 4 — אחרי מסירה'};
+  const PHASE_NAMES = {1:'שלב 1 — חתימה',2:'שלב 2 — בנייה',3:'שלב 3 — לפני מסירה',4:'שלב 4 — אחרי מסירה',5:'שלב 5 — אחרי אכלוס (מחוץ לתקציב)'};
   const SHINOUY_CATS = ['שינוי דיירים','תוספות ושדרוגים'];
 
   DATA.forEach(it => {
@@ -477,9 +502,9 @@ function exportExcel() {
   });
 
   // שורת סיכום
-  const totalPrice = DATA.reduce((s,i)=>s+(i.price||0),0);
-  const totalPaid  = DATA.reduce((s,i)=>s+(i.paid||0),0);
-  rows.push(['סה"כ', Math.round(totalPrice), Math.round(totalPaid), Math.round(totalPrice-totalPaid),'','','','','']);
+  const totalPrice = DATA.filter(inBudget).reduce((s,i)=>s+(i.price||0),0);
+  const totalPaid  = DATA.filter(inBudget).reduce((s,i)=>s+(i.paid||0),0);
+  rows.push(['סה"כ (ללא שלב 5)', Math.round(totalPrice), Math.round(totalPaid), Math.round(totalPrice-totalPaid),'','','','','']);
 
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws['!cols'] = [{wch:35},{wch:14},{wch:14},{wch:18},{wch:18},{wch:22},{wch:40},{wch:14},{wch:35}];
@@ -502,14 +527,14 @@ function exportExcel() {
 
   // ── גיליון 2: סיכום לפי קטגוריה ──
   const cats = {};
-  DATA.forEach(it=>{ if(!cats[it.cat])cats[it.cat]={total:0,paid:0,count:0}; cats[it.cat].total+=(it.price||0); cats[it.cat].paid+=(it.paid||0); cats[it.cat].count++; });
+  DATA.filter(inBudget).forEach(it=>{ if(!cats[it.cat])cats[it.cat]={total:0,paid:0,count:0}; cats[it.cat].total+=(it.price||0); cats[it.cat].paid+=(it.paid||0); cats[it.cat].count++; });
   const sumRows = [['קטגוריה','מספר פריטים','תקציב ₪','שולם ₪','נותר ₪','% שולם']];
   Object.entries(cats).sort((a,b)=>b[1].total-a[1].total).forEach(([c,v])=>{
     const pct = v.total>0?Math.round(v.paid/v.total*100):0;
     sumRows.push([c, v.count, Math.round(v.total), Math.round(v.paid), Math.round(v.total-v.paid), pct+'%']);
   });
-  const totT = DATA.reduce((s,i)=>s+(i.price||0),0);
-  const totP = DATA.reduce((s,i)=>s+(i.paid||0),0);
+  const totT = DATA.filter(inBudget).reduce((s,i)=>s+(i.price||0),0);
+  const totP = DATA.filter(inBudget).reduce((s,i)=>s+(i.paid||0),0);
   sumRows.push(['סה"כ', DATA.length, Math.round(totT), Math.round(totP), Math.round(totT-totP), totT>0?Math.round(totP/totT*100)+'%':'0%']);
   const ws2 = XLSX.utils.aoa_to_sheet(sumRows);
   ws2['!cols'] = [{wch:20},{wch:14},{wch:14},{wch:14},{wch:14},{wch:10}];
@@ -1050,10 +1075,10 @@ function renderSavings() {
   const monthsLeft = Math.max(0, Math.ceil((MOVE_IN - today) / msPerMonth));
 
   // נותר לתשלום — כולל כל השלבים
-  const totalRem = DATA.reduce((s,i) => s + (i.price||0), 0) - DATA.reduce((s,i) => s + (i.paid||0), 0);
-  // נותר לתשלום — ללא שלב 4
-  const totalRemNo4 = DATA.filter(i => i.phase !== 4).reduce((s,i) => s + (i.price||0), 0)
-                    - DATA.filter(i => i.phase !== 4).reduce((s,i) => s + (i.paid||0), 0);
+  const totalRem = DATA.filter(inBudget).reduce((s,i) => s + (i.price||0), 0) - DATA.filter(inBudget).reduce((s,i) => s + (i.paid||0), 0);
+  // נותר לתשלום — ללא שלב 4 (ושלב 5 מוחרג תמיד)
+  const totalRemNo4 = DATA.filter(i => inBudget(i) && i.phase !== 4).reduce((s,i) => s + (i.price||0), 0)
+                    - DATA.filter(i => inBudget(i) && i.phase !== 4).reduce((s,i) => s + (i.paid||0), 0);
 
   const stillNeeded    = Math.max(0, totalRem - available);
   const stillNeededNo4 = Math.max(0, totalRemNo4 - available);
@@ -1102,7 +1127,7 @@ function _calcSavings(available, moveInStr) {
   const msPerMonth = 1000 * 60 * 60 * 24 * 30.44;
   const monthsLeft = Math.max(0, Math.ceil((MOVE_IN - today) / msPerMonth));
   const _mc = (window.PAY_API && PAY_API.summary && (PAY_API.summary().mortgageCategories || [])) || [];
-  const _D = DATA.filter(i => i && !_mc.includes(i.cat));
+  const _D = DATA.filter(i => i && inBudget(i) && !_mc.includes(i.cat));
   const totalRem    = _D.reduce((s,i)=>s+(i.price||0),0) - _D.reduce((s,i)=>s+(i.paid||0),0);
   const totalRemNo4 = _D.filter(i=>i.phase!==4).reduce((s,i)=>s+(i.price||0),0)
                     - _D.filter(i=>i.phase!==4).reduce((s,i)=>s+(i.paid||0),0);

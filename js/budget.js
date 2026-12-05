@@ -110,7 +110,9 @@
     const bk = {};
     BUCKETS.forEach(b => { bk[b.id] = Object.assign({}, b, { rem: 0, n: 0, unpriced: 0, p4: 0, list: [] }); });
     const excl = EXCL.map(e => ({ ...e, include: !!S[e.key], rem: 0, n: 0 }));
+    let p5n = 0, p5sum = 0;
     expenses().forEach(it => {
+      if (Number(it.phase) === 5) { if (!it.done) { p5n++; p5sum += num(it.price) - num(it.paid); } return; }   // שלב 5 — מחוץ לתקציב
       if (it.done) return;
       const rem = num(it.price) - num(it.paid);
       const ex = excl.find(e => e.cat === it.cat);
@@ -137,7 +139,7 @@
     const targets = list.reduce((s, b) => s + b.target, 0);
     const free = S.cash - reserve - need;              // לפי המחירים בהוצאות
     const planFree = S.cash - reserve - targets;       // לפי התוכנית
-    return { S, list, bk, excl, need, unpricedN, p4, reserve, targets, free, planFree };
+    return { S, list, bk, excl, p5n, p5sum, need, unpricedN, p4, reserve, targets, free, planFree };
   }
 
   // תקציב לקבלן מיזוג: נטו (מהכיס) וברוטו (נטו + זיכוי הקבלן על המזגן שלא יותקן)
@@ -212,6 +214,7 @@
     const ex = M.excl;
     h += '<div class="bd-sub" style="margin-top:6px">' + ex.map(e => (e.include ? '✅ כלול: ' : '➖ לא כלול: ') + esc(e.label) + ' ' + fmt(e.rem)).join(' · ')
       + '. אפשר לשנות בהגדרות התקציב.</div>';
+    if (M.p5n) h += '<div class="bd-sub" style="margin-top:4px">🌿 שלב 5 (אחרי אכלוס, מחוץ לתקציב): ' + M.p5n + ' פריטים, ' + fmt(M.p5sum) + '. לא נספרים כאן.</div>';
     return h + '</section>';
   }
 
