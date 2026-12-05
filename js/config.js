@@ -20,4 +20,4 @@ window.ALLOWED_USERS = {
   "shanis4020@gmail.com": "שני",
 };
 
-window.APP_VERSION = "2.5.1";
+window.APP_VERSION = "2.5.2";

@@ -224,7 +224,8 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
 .savings-input:focus{outline:none;border-color:#3b82f6}
 .months-badge{background:#eff6ff;color:#3b82f6;border-radius:8px;padding:3px 8px;font-size:.72rem;font-weight:600}
 </style>
-<link rel="stylesheet" href="css/app.css?v=2.5.1">
+<link rel="stylesheet" href="css/app.css?v=2.5.2">
+<script src="js/view.js?v=2.5.2"></script>
 </head>
 <body>
 
@@ -236,6 +237,7 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
   <div class="hdr-actions">
     <span id="headerStats" class="hdr-stats"></span>
     <span id="userChip" class="hdr-chip" style="display:none"></span>
+    <button class="hdr-btn" id="viewQuick" type="button" aria-label="החלפת תצוגה">💻</button>
     <button class="hdr-btn" id="nav-kitchen" onclick="switchPage('kitchen')" title="מטבח">🍳</button>
     <button class="hdr-btn" id="nav-settings" onclick="switchPage('settings')" title="הגדרות">⚙️</button>
   </div>
@@ -320,6 +322,15 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
     <div id="acctInfo" style="font-size:.85rem;color:var(--muted);margin-bottom:10px"></div>
     <button class="settings-btn ghost" onclick="MH.exportBackup()">📥 הורד גיבוי מלא (JSON)</button>
     <button class="settings-btn ghost" id="signOutBtn" style="display:none" onclick="MH.signOut()">🚪 התנתק</button>
+  </div>
+  <div class="settings-card">
+    <h3>תצוגה</h3>
+    <div class="view-seg" role="group" aria-label="בחירת תצוגה">
+      <button type="button" data-view-set="auto">🔄 אוטומטי</button>
+      <button type="button" data-view-set="phone">📱 אייפון</button>
+      <button type="button" data-view-set="desktop">💻 מחשב נייד</button>
+    </div>
+    <div class="view-note">אוטומטי: מסך רחב (1024px ומעלה) מוצג כמחשב, וכל השאר כאייפון. הבחירה נשמרת במכשיר הזה בלבד, ולא משפיעה על המכשיר של בן או בת הזוג.</div>
   </div>
   <div class="settings-card">
     <h3>ייצוא</h3>
@@ -611,7 +622,7 @@ body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--ink);paddin
 <div class="toast" id="toast"></div>
 
 
-<script src="js/config.js?v=2.5.1"></script>
-<script src="js/boot.js?v=2.5.1"></script>
+<script src="js/config.js?v=2.5.2"></script>
+<script src="js/boot.js?v=2.5.2"></script>
 </body>
 </html>
