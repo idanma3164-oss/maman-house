@@ -110,12 +110,12 @@ function showApp() {
     const idx = parseInt(row.getAttribute('data-idx'));
     if (isNaN(idx)) return;
     MH.debug('[DELEGATION] chk clicked, idx:', idx);
-    DATA[idx].done = !DATA[idx].done;
+    setItemDone(idx, !DATA[idx].done);
     // עדכון ויזואלי מיידי
     chkEl.className = 'chk' + (DATA[idx].done ? ' on' : '');
     chkEl.textContent = DATA[idx].done ? '✓' : '';
     row.style.opacity = DATA[idx].done ? '0.6' : '1';
-    MH.arrSet(refData, idx, DATA[idx]);
+    renderAll();
   });
 }
 
@@ -388,13 +388,13 @@ function buildItemRow(it) {
       const chk = document.createElement('div'); chk.className = 'chk' + (it.done ? ' on' : ''); chk.textContent = it.done ? '✓' : '';
       chk.addEventListener('click', e => {
         e.stopPropagation();
-        DATA[idx].done = !DATA[idx].done;
+        setItemDone(idx, !DATA[idx].done);
         MH.debug('[CHK] toggled idx', idx, 'done=', DATA[idx].done);
         // עדכון ויזואלי מיידי
         chk.className = 'chk' + (DATA[idx].done ? ' on' : '');
         chk.textContent = DATA[idx].done ? '✓' : '';
         row.style.opacity = DATA[idx].done ? '0.6' : '1';
-        MH.arrSet(refData, idx, DATA[idx]);
+        renderAll();   // מעדכן סכומים, כסף זמין וחיסכון אחרי השלמת התשלום
       });
       const info = document.createElement('div'); info.className = 'item-info';
       const ph = document.createElement('div'); ph.className = 'item-phase'; ph.textContent = 'שלב ' + (it.phase||'?') + (it.payDate ? ' · 📅 ' + MH.date(it.payDate) : '');
@@ -1057,7 +1057,7 @@ function getSavingsData() {
 
 function saveSavingsData(data) {
   SETTINGS = Object.assign(SETTINGS, data);
-  refSettings.update({ available: SETTINGS.available || 0, moveInDate: SETTINGS.moveInDate || '' });
+  refSettings.update({ moveInDate: SETTINGS.moveInDate || '' });
 }
 
 function renderSavings() {
@@ -1065,7 +1065,7 @@ function renderSavings() {
   if (!widget) return;
 
   const sd = getSavingsData();
-  const available = sd.available || 0;
+  const available = availableNow();
   const moveInStr = sd.moveInDate || '2027-08-01';
   const MOVE_IN = new Date(moveInStr);
 
@@ -1155,10 +1155,10 @@ function _applySavingsToDOM(c) {
 let _savingsT = null;
 function updateSavings(val) {
   const sd = getSavingsData();
-  sd.available = parseFloat(val) || 0;
+  const typed = parseFloat(val) || 0;
   clearTimeout(_savingsT);
-  if (val !== '') _savingsT = setTimeout(() => saveSavingsData(sd), 800);
-  _applySavingsToDOM(_calcSavings(sd.available, sd.moveInDate));
+  if (val !== '') _savingsT = setTimeout(() => setAvailableNow(typed), 800);
+  _applySavingsToDOM(_calcSavings(typed, sd.moveInDate));
 }
 
 function updateMoveIn(val) {
@@ -1166,11 +1166,12 @@ function updateMoveIn(val) {
   const sd = getSavingsData();
   sd.moveInDate = val;
   saveSavingsData(sd);
-  _applySavingsToDOM(_calcSavings(sd.available||0, val));
+  _applySavingsToDOM(_calcSavings(availableNow(), val));
 }
 
 function renderAll() {
   MH.debug('[renderAll] start');
+  try { ensureAvailBase(); } catch (e) {}
   try { var f = getFiltered(); MH.debug('[renderAll] getFiltered OK items:', f.length); } catch(err){ console.error('[renderAll] getFiltered FAILED:', err.message); return; }
   try { renderDashboard(); MH.debug('[renderAll] renderDashboard OK'); } catch(err){ console.error('[renderAll] renderDashboard FAILED:', err.message); return; }
   try { renderCategories(f); MH.debug('[renderAll] renderCategories OK'); } catch(err){ console.error('[renderAll] renderCategories FAILED:', err.message, err.stack); return; }
@@ -1186,6 +1187,50 @@ function renderAll() {
 const refKitchen = db.ref('kitchen');
 const refSettings = db.ref('settings');
 let SETTINGS = { available: 0, moveInDate: '2027-08-01' };
+
+// ── כסף זמין: ערך שהוזן (available) + סך התשלומים ברגע ההזנה (availableBasePaid) ──
+// כסף זמין נוכחי = available − (תשלומים שבוצעו מאז ההזנה). כך סימון ✓ או הזנת "שולם" מקטינים אותו אוטומטית,
+// והפעולה הפיכה (ביטול ✓ מחזיר). שינוי דיירים מוחרג: ממומן במשכנתא ולא מהכסף הזמין.
+const CASH_EXCL_CATS = ['שינוי דיירים'];
+function cashPaidTotal() {
+  return DATA.filter(i => i && !CASH_EXCL_CATS.includes(i.cat)).reduce((s,i) => s + (Number(i.paid)||0), 0);
+}
+function availableNow() {
+  const A = Number(SETTINGS && SETTINGS.available) || 0;
+  const base = SETTINGS && SETTINGS.availableBasePaid;
+  if (base === undefined || base === null || isNaN(Number(base))) return A;   // עדיין לא נקבע בסיס
+  return A - (cashPaidTotal() - Number(base));
+}
+// קובע את הכסף הזמין "כרגע" ומאפס את בסיס התשלומים
+function setAvailableNow(x) {
+  const v = Number(x) || 0, base = cashPaidTotal();
+  SETTINGS.available = v; SETTINGS.availableBasePaid = base;
+  return refSettings.update({ available: v, availableBasePaid: base });
+}
+// פעם אחת: אם יש כסף זמין שמור בלי בסיס, קובעים בסיס = התשלומים כרגע (הסכום הנוכחי נשאר כמות שהוא)
+let _baseWriting = false;
+function ensureAvailBase() {
+  if (_baseWriting || !SETTINGS || !SETTINGS.available || !DATA.length) return;
+  const b = SETTINGS.availableBasePaid;
+  if (b !== undefined && b !== null) return;
+  _baseWriting = true;
+  const base = cashPaidTotal(); SETTINGS.availableBasePaid = base;
+  refSettings.update({ availableBasePaid: base });
+}
+
+// סימון ✓ = שולם במלואו: משלים את "שולם" למחיר (רק כשהמחיר חיובי). ביטול ✓ מחזיר את הסכום שהיה לפני.
+function setItemDone(idx, on) {
+  const it = DATA[idx]; if (!it) return;
+  it.done = on;
+  if (on) {
+    const price = Number(it.price) || 0, paid = Number(it.paid) || 0;
+    if (price > 0 && paid < price) { it.paidBefore = paid; it.paid = price; }
+  } else if (it.paidBefore !== undefined && it.paidBefore !== null) {
+    if ((Number(it.paid) || 0) === (Number(it.price) || 0)) it.paid = Number(it.paidBefore) || 0;   // רק אם לא נערך ידנית
+    delete it.paidBefore;
+  }
+  MH.arrSet(refData, idx, it);
+}
 let KITCHEN_ITEMS = [];
 let kitchenConnected = false;
 let selectedKUnit = null;
@@ -1318,10 +1363,10 @@ refSettings.on('value', snap => {
     renderSavings();
   } else {
     // Widget קיים — עדכן ערכים בלבד (בלי לפגוע בפוקוס)
-    if (document.activeElement !== elAvail) elAvail.value = SETTINGS.available || '';
+    if (document.activeElement !== elAvail) elAvail.value = availableNow() || '';
     const elMovein = document.getElementById('savings-movein');
     if (elMovein && document.activeElement !== elMovein) elMovein.value = SETTINGS.moveInDate || '2027-08-01';
-    _applySavingsToDOM(_calcSavings(SETTINGS.available||0, SETTINGS.moveInDate));
+    _applySavingsToDOM(_calcSavings(availableNow(), SETTINGS.moveInDate));
   }
   MH.emit('settings');
 });

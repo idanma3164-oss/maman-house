@@ -284,7 +284,7 @@
       return it ? { price: num(it.price) || 0, paid: num(it.paid) || 0, notes: it.notes || '' } : null;
     } catch (e) { return null; }
   }
-  function available() { try { return (typeof SETTINGS !== 'undefined' && SETTINGS && num(SETTINGS.available)) || 0; } catch (e) { return 0; } }
+  function available() { try { return (typeof availableNow === 'function') ? availableNow() : ((typeof SETTINGS !== 'undefined' && SETTINGS && num(SETTINGS.available)) || 0); } catch (e) { return 0; } }
   function loanInfo() {
     const l = Object.assign({}, LOAN_DEFAULT, (M && M.contractorLoan) || {});
     const end = addMonthsISO(l.startDate, Number(l.maxMonths) || 30);
@@ -301,7 +301,7 @@
     const extras = fx.reduce((s, x) => s + (num(x.amount) || 0) + x._ixProj, 0);
     const total = mm.remaining + ix + (Number(loan.amount) || 0) + extras;
     const cash = available();
-    const est = Math.max(0, total - cash);
+    const est = Math.max(0, total);   // הכסף הזמין מיועד להוצאות בלבד ולא מופחת מהמשכנתא
     const target = M && num(M.targetAmount);
     return { ix, ixSrc, extras, extrasList: fx, loanAmt: Number(loan.amount) || 0, total, cash, est, target, mortgage: target || est };
   }
@@ -587,10 +587,10 @@ details.py-det[open]>summary{margin-bottom:10px}
       + '<tr><td>פירעון הלוואת קבלן</td><td>' + money(fin.loanAmt) + '</td></tr>'
       + (fin.extras ? '<tr><td>תשלומים נוספים <span class="mh-sub">(שינויי דיירים + הצמדה)</span></td><td>' + money(fin.extras) + '</td></tr>' : '')
       + '<tr class="tot"><td>סה"כ נדרש במסירה</td><td>' + money(fin.total) + '</td></tr>'
-      + '<tr><td>הון עצמי זמין (הגדרות)</td><td>−' + money(fin.cash) + '</td></tr>'
       + '<tr class="res"><td>משכנתא משוערת</td><td>' + money(fin.est) + '</td></tr>'
       + (fin.target ? '<tr><td>🎯 יעד משכנתא (ידני)</td><td>' + money(fin.target) + '</td></tr>' : '')
-      + '</tbody></table></div>';
+      + '</tbody></table>'
+      + '<div class="mh-note" style="margin-top:8px">הכסף הזמין (' + money(fin.cash) + ') מיועד להוצאות בלבד ולכן לא מופחת מהמשכנתא.</div></div>';
 
     // stages
     h += '<div class="mh-card"><div class="mh-card-title">שלב המשכנתא<button class="mh-btn sm ghost" data-act="edit-mort">✏️ יועץ ובנק</button></div><div class="py-steps">';
@@ -728,7 +728,7 @@ details.py-det[open]>summary{margin-bottom:10px}
     MH.sheet({
       title: '🎯 יעד משכנתא',
       html: '<div class="form-group"><label>סכום משכנתא מבוקש ₪ (ריק = לפי החישוב)</label><input type="number" name="targetAmount" value="' + esc(fin.target || '') + '" placeholder="' + Math.round(fin.est) + '"></div>'
-        + '<div class="mh-note">חישוב אוטומטי: ' + money(fin.est) + ' (סה"כ נדרש ' + money(fin.total) + ' פחות הון עצמי ' + money(fin.cash) + '). את ההון העצמי מעדכנים במסך ההגדרות/החיסכון.</div>',
+        + '<div class="mh-note">חישוב אוטומטי: ' + money(fin.est) + ' (סה"כ נדרש במסירה). הכסף הזמין לא מופחת, כי הוא מיועד להוצאות בלבד.</div>',
       onSave: el => M ? setv('mortgage/targetAmount', MH.formValues(el).targetAmount) : upd('mortgage', {}),
     });
   }

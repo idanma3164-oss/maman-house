@@ -365,10 +365,15 @@
     root.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.det; if (k) ui.open[k] = e.target.open; }, true);
   }
 
-  ref.on('value', s => { B = s.val(); loaded = true; MH.refreshIfShown('budget'); });
+  ref.on('value', s => { B = s.val(); loaded = true; MH.refreshIfShown('budget'); MH.refreshIfShown('dash'); });
   MH.on('expenses', () => MH.refreshIfShown('budget'));
   MH.on('settings', () => MH.refreshIfShown('budget'));
 
   MH.registerPage('budget', { render() { bind(); render(); } });
-  window.BUDGET_API = { model, acBudget };
+  // סיכום קצר ללשונית "תמונת מצב"
+  function summary() {
+    const M = model();
+    return { cash: M.S.cash, month: M.S.month, monthLabel: monthLabel(M.S.month), reservePct: M.S.reservePct, reserve: M.reserve, need: M.need, free: M.free, loaded };
+  }
+  window.BUDGET_API = { model, acBudget, summary };
 })();

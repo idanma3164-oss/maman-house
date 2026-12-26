@@ -74,7 +74,7 @@
     const zero = list.filter(c => Math.round(c.budget) === 0);
     const toPrice = items.filter(it => !num(it.price) && /לעדכן מחיר/.test(String(it.notes || ''))).length;
     const s = settings();
-    const avail = num(s.available), moveIn = s.moveInDate || '2027-08-01';
+    const avail = (typeof availableNow === 'function') ? availableNow() : num(s.available), moveIn = s.moveInDate || '2027-08-01';
     let sv;
     if (typeof _calcSavings === 'function') { try { sv = _calcSavings(avail, moveIn); } catch (e) { sv = null; } }
     if (!sv) {
@@ -353,10 +353,28 @@
       + '<div class="ds-stage-l"><b>' + esc(S.mortgageStage) + '</b>' + (ST[si + 1] ? '<span>הבא: ' + esc(ST[si + 1]) + '</span>' : '') + '</div>'
       + '<div class="ds-kv"><span>צ׳קליסט מסמכים</span><b>' + ck + '</b></div>' + meter(pct(S.checklistDone, S.checklistTotal), 'צ׳קליסט ' + ck)
       + '<div class="ds-kv"><span>סכום משכנתא משוער</span><b>' + money(S.financingNeed) + '</b></div>'
-      + '<div class="ds-kv sub"><span>כולל החזר הלוואת הקבלן, בניכוי הון זמין</span></div>'
+      + '<div class="ds-kv sub"><span>כולל החזר הלוואת הקבלן. הכסף הזמין מיועד להוצאות ולא מופחת</span></div>'
       + '<div class="ds-kv"><span>הלוואת קבלן מסתיימת</span><b class="ds-t-' + lsev + '">' + (lsev === 'ok' ? '' : lsev === 'red' ? '⛔ ' : '⚠️ ') + dt(S.loanEnd) + '</b></div>'
       + '<div class="ds-kv sub"><span>' + (lm < 0 ? 'ההלוואה הסתיימה' : 'עוד ' + monthsFromDays(lm) + ' חודשים (' + lm + ' ימים)') + '</span></div>'
       + '</section>';
+  }
+
+  // כרטיס כסף להוצאות: זמין עכשיו + צפוי לחודש היעד. ללא משכנתא ותשלום המסירה.
+  function secCash(M) {
+    const E = M.E;
+    if (!E.loaded) return '';
+    const B = window.BUDGET_API && window.BUDGET_API.summary ? window.BUDGET_API.summary() : null;
+    const neg = v => v < 0 ? ' class="ds-bad"' : '';
+    let h = '<section class="mh-card ds-tap ds-cash" data-sec="cash" data-go="budget" role="button" tabindex="0"><div class="mh-card-title"><span>💰 כסף להוצאות</span><small>ללא משכנתא ותשלום המסירה</small></div><div class="ds-cash-g">'
+      + '<div class="ds-cash-t" data-edit="savings" role="button" tabindex="0"><span>זמין עכשיו ✏️</span><b' + neg(E.avail) + '>' + esc(money(E.avail)) + '</b><small>יורד עם כל תשלום שמסומן ✓</small></div>';
+    if (B) {
+      h += '<div class="ds-cash-t"><span>צפוי ב-' + esc(B.monthLabel) + '</span><b>' + esc(money(B.cash)) + '</b><small>הערכה</small></div>'
+        + '<div class="ds-cash-t"><span>נדרש להוצאות</span><b>' + esc(money(B.need)) + '</b><small>לפי המחירים בהוצאות</small></div>'
+        + '<div class="ds-cash-t hl"><span>' + (B.free >= 0 ? 'נשאר אחרי רזרבה' : 'חסר אחרי רזרבה') + '</span><b' + neg(B.free) + '>' + esc(money(Math.abs(B.free))) + '</b><small>רזרבה ' + B.reservePct + '%</small></div>';
+    } else {
+      h += '<div class="ds-cash-t"><span>צפוי</span><b>—</b></div>';
+    }
+    return h + '</div></section>';
   }
 
   function secCashflow() { return window.CASHFLOW_API ? window.CASHFLOW_API.section() : ''; }
@@ -401,9 +419,9 @@
     const M = model();
     lastRender = Date.now();
     root.innerHTML = '<div class="ds">'
-      + safe(secHero, M) + safe(secKpis, M) + safe(secAlerts, M) + safe(secTimeline, M) + safe(secCashflow, M) + safe(secBudget, M)
-      + '<div class="ds-grid">' + safe(secContractor, M) + safe(secMortgage, M) + '</div>'
+      + safe(secHero, M) + safe(secCash, M) + safe(secBudget, M) + safe(secKpis, M) + safe(secAlerts, M) + safe(secTimeline, M) + safe(secCashflow, M)
       + '<div class="ds-grid">' + safe(secSavings, M) + safe(secPhases, M) + '</div>'
+      + '<div class="ds-grid">' + safe(secContractor, M) + safe(secMortgage, M) + '</div>'
       + secFooter() + '</div>';
   }
 
@@ -424,14 +442,17 @@
     const s = settings();
     MH.sheet({
       title: '💰 תכנון חיסכון לאכלוס',
-      html: '<div class="form-group"><label>🏦 כסף זמין עכשיו (₪)</label><input type="number" inputmode="numeric" name="available" value="' + esc(s.available || '') + '"></div>'
+      html: '<div class="form-group"><label>🏦 כסף זמין עכשיו (₪)</label><input type="number" inputmode="numeric" name="available" value="' + esc(Math.round((typeof availableNow === 'function' ? availableNow() : s.available) || 0) || '') + '"></div>'
         + '<div class="form-group"><label>🏠 תאריך אכלוס מתוכנן</label><input type="date" name="moveInDate" value="' + esc(s.moveInDate || '') + '"></div>'
-        + '<div class="mh-note">החיסכון החודשי הנדרש = (יתרת ההוצאות הנלוות − הכסף הזמין) ÷ החודשים עד האכלוס. יתרת התשלום לקבלן ממומנת במשכנתא ולא נכללת כאן.</div>',
+        + '<div class="mh-note">הכסף הזמין יורד אוטומטית בכל פעם שמסמנים פריט ✓ או מזינים סכום ששולם בלשונית ההוצאות. החיסכון החודשי הנדרש = (יתרת ההוצאות הנלוות − הכסף הזמין) ÷ החודשים עד האכלוס. יתרת התשלום לקבלן ממומנת במשכנתא ולא נכללת כאן.</div>',
       onSave: el => {
         const v = MH.formValues(el);
         if (!v.moveInDate) { MH.toast('⚠️ חסר תאריך אכלוס'); return false; }
         MH.syncing();
-        return MH.db.ref('settings').update({ available: Number(v.available) || 0, moveInDate: v.moveInDate }).then(MH.saved, MH.saveError);
+        const av = Number(v.available) || 0;
+        const patch = { available: av, moveInDate: v.moveInDate };
+        if (typeof cashPaidTotal === 'function') patch.availableBasePaid = cashPaidTotal();   // הכסף הזמין "כרגע"; תשלומים עתידיים יורידו ממנו
+        return MH.db.ref('settings').update(patch).then(MH.saved, MH.saveError);
       },
     });
   }
@@ -450,7 +471,7 @@
       if (t.dataset.go) go(t.dataset.go);
     });
     root.addEventListener('keydown', e => {
-      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.ds-tap')) { e.preventDefault(); if (e.target.dataset.edit === 'savings') savingsSheet(); else go(e.target.dataset.go); }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.ds-tap,[data-edit]')) { e.preventDefault(); if (e.target.dataset.edit === 'savings') savingsSheet(); else go(e.target.dataset.go); }
     });
   }
 
@@ -603,6 +624,15 @@
 /* footer */
 .ds-foot{display:flex;justify-content:center;align-items:center;gap:14px;font-size:.7rem;color:var(--muted);padding:6px 0 4px}
 .ds-link{color:var(--accent)!important;font-weight:800;font-size:.72rem;min-height:40px;padding:0 12px!important;display:inline-flex!important;align-items:center}
+
+/* כסף להוצאות */
+.ds-cash-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ds-cash-t{background:var(--bg);border-radius:12px;padding:10px;min-width:0}
+.ds-cash-t span{display:block;font-size:.68rem;color:var(--muted);font-weight:700}
+.ds-cash-t b{display:block;font-size:1.05rem;font-weight:900;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ds-cash-t small{display:block;font-size:.62rem;color:var(--muted);margin-top:2px}
+.ds-cash-t.hl{background:var(--blue-50)}.ds-cash-t.hl b{color:#1d4ed8}
+.ds-cash-t[data-edit]{cursor:pointer;outline-offset:2px}
 
 @media (min-width:720px){
   .ds-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}

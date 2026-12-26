@@ -135,8 +135,7 @@
 
   // סימון "נקנה" — אותו דפוס כמו בשאר המודול: עדכון שדה done בלבד (MH.arrSet)
   function toggleDone(idx) {
-    DATA[idx].done = !DATA[idx].done;
-    MH.arrSet(refData, idx, DATA[idx]);
+    setItemDone(idx, !DATA[idx].done);                    // ✓ = שולם במלואו (כמו בלשונית ההוצאות)
     renderAll();                                          // מעדכן גם את השורה בסכימה
   }
 
